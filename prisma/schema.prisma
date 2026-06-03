@@ -1,0 +1,560 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  MODERATOR
+  ADMIN
+}
+
+enum Gender {
+  WOMAN
+  MAN
+  NON_BINARY
+  OTHER
+  UNDISCLOSED
+}
+
+enum Goal {
+  LONG_TERM
+  SHORT_TERM
+  FRIENDS
+  COMMUNITY
+  NETWORKING
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum SwipeAction {
+  LIKE
+  PASS
+  SUPER_LIKE
+}
+
+enum MatchStatus {
+  ACTIVE
+  UNMATCHED
+  REPORTED
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  VOICE
+  SYSTEM
+}
+
+enum ModerationStatus {
+  CLEAN
+  FLAGGED
+  BLOCKED
+  REVIEW
+}
+
+enum ReportStatus {
+  OPEN
+  REVIEWING
+  RESOLVED
+  DISMISSED
+}
+
+enum CommunityRole {
+  OWNER
+  MODERATOR
+  MEMBER
+}
+
+enum EventVisibility {
+  PUBLIC
+  COMMUNITY
+  PRIVATE
+}
+
+enum RsvpStatus {
+  GOING
+  MAYBE
+  DECLINED
+}
+
+enum NotificationType {
+  MATCH
+  MESSAGE
+  EVENT
+  SAFETY
+  REWARD
+  SYSTEM
+}
+
+model User {
+  id                  String                @id @default(cuid())
+  email               String                @unique
+  passwordHash        String?
+  name                String?
+  role                Role                  @default(USER)
+  emailVerified       DateTime?
+  isOnboarded         Boolean               @default(false)
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  profile             Profile?
+  accounts            Account[]
+  sessions            Session[]
+  otpCodes            OtpCode[]
+  passwordResetTokens PasswordResetToken[]
+  sentLikes           Like[]                @relation("LikeSender")
+  receivedLikes       Like[]                @relation("LikeReceiver")
+  matchesAsA          Match[]               @relation("MatchA")
+  matchesAsB          Match[]               @relation("MatchB")
+  chatMemberships     ChatMember[]
+  messages            Message[]
+  posts               Post[]
+  comments            Comment[]
+  postLikes           PostLike[]
+  savedPosts          SavedPost[]
+  communityMemberships CommunityMember[]
+  eventRsvps          EventRSVP[]
+  reportsMade         Report[]              @relation("ReportReporter")
+  reportsReceived     Report[]              @relation("ReportTarget")
+  blocksMade          Block[]               @relation("Blocker")
+  blocksReceived      Block[]               @relation("Blocked")
+  badges              UserBadge[]
+  rewards             EngagementReward[]
+  notifications       Notification[]
+  adminAudits         AdminAuditLog[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Profile {
+  id                 String              @id @default(cuid())
+  userId             String              @unique
+  handle             String              @unique
+  displayName        String
+  gender             Gender              @default(UNDISCLOSED)
+  birthday           DateTime?
+  city               String?
+  country            String?
+  bio                String?
+  education          String?
+  profession         String?
+  company            String?
+  website            String?
+  instagram          String?
+  spotify            String?
+  linkedin           String?
+  goals              Goal[]              @default([])
+  completion         Int                 @default(0)
+  compatibilitySeed  Json?
+  preferences        Json?
+  verificationStatus VerificationStatus  @default(UNVERIFIED)
+  safetyScore        Int                 @default(100)
+  lastActiveAt       DateTime            @default(now())
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  photos             ProfilePhoto[]
+  interests          ProfileInterest[]
+  traits             ProfilePersonalityTrait[]
+
+  @@index([city])
+  @@index([verificationStatus])
+}
+
+model ProfilePhoto {
+  id          String   @id @default(cuid())
+  profileId   String
+  url         String
+  publicId    String?
+  position    Int      @default(0)
+  isPrimary   Boolean  @default(false)
+  moderation  ModerationStatus @default(REVIEW)
+  createdAt   DateTime @default(now())
+  profile     Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, position])
+}
+
+model Interest {
+  id       String            @id @default(cuid())
+  name     String            @unique
+  category String?
+  profiles ProfileInterest[]
+  posts    PostInterest[]
+}
+
+model PersonalityTrait {
+  id       String                    @id @default(cuid())
+  name     String                    @unique
+  profiles ProfilePersonalityTrait[]
+}
+
+model ProfileInterest {
+  profileId  String
+  interestId String
+  weight     Int      @default(1)
+  profile    Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  interest   Interest @relation(fields: [interestId], references: [id], onDelete: Cascade)
+
+  @@id([profileId, interestId])
+}
+
+model ProfilePersonalityTrait {
+  profileId String
+  traitId   String
+  profile   Profile          @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  trait     PersonalityTrait @relation(fields: [traitId], references: [id], onDelete: Cascade)
+
+  @@id([profileId, traitId])
+}
+
+model Like {
+  id         String      @id @default(cuid())
+  senderId   String
+  receiverId String
+  action     SwipeAction
+  createdAt  DateTime    @default(now())
+  sender     User        @relation("LikeSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver   User        @relation("LikeReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@unique([senderId, receiverId])
+  @@index([receiverId, action])
+}
+
+model Match {
+  id             String      @id @default(cuid())
+  userAId        String
+  userBId        String
+  compatibility  Int
+  explanation    Json?
+  status         MatchStatus @default(ACTIVE)
+  createdAt      DateTime    @default(now())
+  unmatchedAt    DateTime?
+  userA          User        @relation("MatchA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB          User        @relation("MatchB", fields: [userBId], references: [id], onDelete: Cascade)
+  chat           Chat?
+
+  @@unique([userAId, userBId])
+  @@index([status, compatibility])
+}
+
+model Chat {
+  id          String       @id @default(cuid())
+  matchId     String?      @unique
+  communityId String?
+  eventId     String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  match       Match?       @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  community   Community?   @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  event       Event?       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  members     ChatMember[]
+  messages    Message[]
+}
+
+model ChatMember {
+  chatId     String
+  userId     String
+  lastReadAt DateTime?
+  mutedUntil DateTime?
+  chat       Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([chatId, userId])
+}
+
+model Message {
+  id            String           @id @default(cuid())
+  chatId        String
+  senderId      String
+  type          MessageType      @default(TEXT)
+  body          String?
+  mediaUrl      String?
+  metadata      Json?
+  reactions     Json?
+  readBy        String[]         @default([])
+  moderation    ModerationStatus @default(CLEAN)
+  createdAt     DateTime         @default(now())
+  editedAt      DateTime?
+  chat          Chat             @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  sender        User             @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([chatId, createdAt])
+}
+
+model Post {
+  id          String           @id @default(cuid())
+  authorId    String
+  text        String
+  visibility  String           @default("public")
+  moderation  ModerationStatus @default(CLEAN)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  author      User             @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  media       PostMedia[]
+  likes       PostLike[]
+  comments    Comment[]
+  saves       SavedPost[]
+  interests   PostInterest[]
+}
+
+model PostMedia {
+  id       String @id @default(cuid())
+  postId   String
+  url      String
+  publicId String?
+  type     String @default("image")
+  post     Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+}
+
+model PostInterest {
+  postId     String
+  interestId String
+  post       Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  interest   Interest @relation(fields: [interestId], references: [id], onDelete: Cascade)
+
+  @@id([postId, interestId])
+}
+
+model PostLike {
+  postId    String
+  userId    String
+  createdAt DateTime @default(now())
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  postId    String
+  authorId  String
+  body      String
+  createdAt DateTime @default(now())
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+}
+
+model SavedPost {
+  postId    String
+  userId    String
+  createdAt DateTime @default(now())
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+}
+
+model Community {
+  id          String            @id @default(cuid())
+  ownerId     String
+  name        String
+  slug        String            @unique
+  category    String
+  description String
+  imageUrl    String?
+  isPrivate   Boolean           @default(false)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  members     CommunityMember[]
+  events      Event[]
+  chats       Chat[]
+}
+
+model CommunityMember {
+  communityId String
+  userId      String
+  role        CommunityRole @default(MEMBER)
+  joinedAt    DateTime      @default(now())
+  community   Community     @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([communityId, userId])
+}
+
+model Event {
+  id          String          @id @default(cuid())
+  communityId String?
+  hostId      String
+  title       String
+  description String
+  city        String
+  venue       String?
+  startsAt    DateTime
+  endsAt      DateTime?
+  coverUrl    String?
+  visibility  EventVisibility @default(PUBLIC)
+  createdAt   DateTime        @default(now())
+  community   Community?      @relation(fields: [communityId], references: [id], onDelete: SetNull)
+  rsvps       EventRSVP[]
+  chats       Chat[]
+}
+
+model EventRSVP {
+  eventId   String
+  userId    String
+  status    RsvpStatus @default(GOING)
+  createdAt DateTime   @default(now())
+  event     Event      @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, userId])
+}
+
+model Report {
+  id          String       @id @default(cuid())
+  reporterId  String
+  targetId    String
+  reason      String
+  details     String?
+  evidenceUrl String?
+  status      ReportStatus @default(OPEN)
+  createdAt   DateTime     @default(now())
+  resolvedAt  DateTime?
+  reporter    User         @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  target      User         @relation("ReportTarget", fields: [targetId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+}
+
+model Block {
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+  blocker   User     @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+}
+
+model SafetySignal {
+  id         String           @id @default(cuid())
+  userId     String
+  kind       String
+  confidence Int
+  status     ModerationStatus @default(REVIEW)
+  metadata   Json?
+  createdAt  DateTime         @default(now())
+
+  @@index([userId, status])
+}
+
+model Badge {
+  id          String      @id @default(cuid())
+  code        String      @unique
+  title       String
+  description String
+  icon        String
+  users       UserBadge[]
+}
+
+model UserBadge {
+  userId    String
+  badgeId   String
+  earnedAt  DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badge     Badge    @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, badgeId])
+}
+
+model EngagementReward {
+  id        String   @id @default(cuid())
+  userId    String
+  kind      String
+  points    Int
+  streakDay Int      @default(1)
+  metadata  Json?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String?
+  metadata  Json?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model OtpCode {
+  id        String   @id @default(cuid())
+  userId    String
+  codeHash  String
+  purpose   String
+  expiresAt DateTime
+  consumedAt DateTime?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, expiresAt])
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String
+  expiresAt DateTime
+  consumedAt DateTime?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model AdminAuditLog {
+  id        String   @id @default(cuid())
+  actorId   String
+  action    String
+  entity    String
+  entityId  String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+  actor     User     @relation(fields: [actorId], references: [id], onDelete: Cascade)
+}

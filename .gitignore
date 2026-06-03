@@ -1,0 +1,13 @@
+node_modules
+.next
+dist
+.turbo
+.vercel
+.env
+.env.*
+!.env.example
+coverage
+*.log
+*.tsbuildinfo
+uploads
+prisma/dev.db
