@@ -3,8 +3,8 @@ import "./globals.css";
 import { Providers } from "@/components/vibe/providers";
 
 export const metadata: Metadata = {
-  title: "VIT Bhopal Paper Hub | Papers & GPA Calculator",
-  description: "VIT Bhopal-only question paper archive with a VIT GPA calculator."
+  title: "VIT Bhopal PYQ Hub | Papers & GPA Calculator",
+  description: "VIT Bhopal-only previous year question paper archive with a VIT GPA calculator."
 };
 
 export const viewport: Viewport = {
